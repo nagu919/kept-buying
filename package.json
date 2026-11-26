@@ -1,0 +1,8 @@
+{
+  "name": "kept-buying",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dollar-cost averaging what-if calculator",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

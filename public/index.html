@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kept Buying</title>
+<meta name="description" content="What would you have today if you'd bought a stock every week or month? Backtest dollar-cost averaging into any ticker.">
+<meta property="og:title" content="Kept Buying — what if you'd invested every month?">
+<meta property="og:description" content="Pick a ticker, a start date and an amount. See what steady weekly or monthly buying would be worth today.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one column — question form on top, the answer as a big sentence, then per-ticker ledgers and a growth chart. */
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --fg: #121821;
+  --muted: #5b6676;
+  --line: #dde3ea;
+  --accent: #1f4fd1;
+  --accent-ink: #ffffff;
+  --gain: #0c7a55;
+  --loss: #b8392a;
+  --s1: #1f4fd1; --s2: #d9730d; --s3: #0c7a55; --s4: #9b3bb8; --s5: #c2185b; --s6: #00838f;
+  --f-display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --surface: #151b24; --fg: #e8edf3; --muted: #93a0b2; --line: #263040;
+    --accent: #6f95ff; --accent-ink: #0d1117; --gain: #3ccf91; --loss: #ff7a66;
+    --s1: #6f95ff; --s2: #ffa24c; --s3: #3ccf91; --s4: #cf8cf0; --s5: #ff6f9f; --s6: #4fd2de;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 16px/1.5 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 960px; margin: 0 auto; padding-block: 40px 64px; display: grid; gap: 28px; }
+header h1 { font: 700 clamp(28px, 5vw, 40px)/1.1 var(--f-display); margin: 0 0 8px; letter-spacing: -0.02em; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 60ch; }
+
+form {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 20px; display: grid; gap: 16px;
+  grid-template-columns: 2fr 1.3fr 1fr; align-items: end;
+}
+.field { display: grid; gap: 6px; min-width: 0; }
+.field.wide { grid-column: span 2; }
+label, .label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+input[type=text], input[type=date], input[type=number] {
+  width: 100%; font: 500 16px var(--f-body); color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+}
+input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.money { position: relative; }
+.money span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.money input { padding-left: 24px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label {
+  flex: 1; text-align: center; padding: 10px 8px; cursor: pointer; font: 500 15px var(--f-body);
+  text-transform: none; letter-spacing: 0; color: var(--fg);
+}
+.seg input:checked + label { background: var(--accent); color: var(--accent-ink); }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+.check { display: flex; gap: 8px; align-items: center; font: 500 15px var(--f-body); text-transform: none; letter-spacing: 0; color: var(--fg); padding-bottom: 10px; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+button.primary {
+  font: 600 16px var(--f-body); background: var(--accent); color: var(--accent-ink);
+  border: 0; border-radius: 8px; padding: 11px 18px; cursor: pointer;
+}
+button.primary:disabled { opacity: .6; cursor: wait; }
+.hint { font-size: 13px; color: var(--muted); grid-column: 1 / -1; margin: -4px 0 0; }
+
+#answer { display: grid; gap: 6px; }
+#answer .lead { font: 600 clamp(22px, 3.6vw, 30px)/1.3 var(--f-display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+#answer .lead b { color: var(--accent); font-weight: 700; }
+#answer .sub { color: var(--muted); margin: 0; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.actions button, .actions a {
+  font: 500 14px var(--f-body); color: var(--fg); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 999px; padding: 7px 14px; cursor: pointer; text-decoration: none;
+}
+
+.cards { display: grid; gap: 16px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
+.card h3 { margin: 0; font: 600 15px var(--f-body); display: flex; gap: 8px; align-items: center; }
+.card h3 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.card h3 small { color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.big { font: 600 30px/1 var(--f-num); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; font: 500 13px var(--f-num); padding: 3px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+.pill.up { color: var(--gain); background: color-mix(in srgb, var(--gain) 14%, transparent); }
+.pill.down { color: var(--loss); background: color-mix(in srgb, var(--loss) 14%, transparent); }
+dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 14px; }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.card.err { border-color: var(--loss); color: var(--loss); }
+
+.chart-box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.chart-box h2 { margin: 0 0 4px; font: 600 16px var(--f-body); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.legend i.dash { background: repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 7px) !important; }
+#chart { width: 100%; height: auto; display: block; }
+#chart text { fill: var(--muted); font: 11px var(--f-num); }
+.tip { font: 12px var(--f-num); fill: var(--fg); }
+
+footer { color: var(--muted); font-size: 13px; }
+footer p { margin: 0 0 6px; max-width: 75ch; }
+.status { color: var(--muted); }
+.status.error { color: var(--loss); }
+
+@media (max-width: 720px) {
+  form { grid-template-columns: 1fr 1fr; }
+  .field.wide { grid-column: 1 / -1; }
+  .field.tick { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  form { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>What if you'd kept buying?</h1>
+    <p>Put the same dollar amount into a stock every week or every month, starting on any date. See what it's worth today.</p>
+  </header>
+
+  <form id="form" novalidate>
+    <div class="field tick">
+      <label for="tickers">Tickers</label>
+      <input id="tickers" type="text" value="NVDA" placeholder="NVDA, AAPL, SPY" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="start">Start date</label>
+      <input id="start" type="date" value="2020-10-01" min="1980-01-01">
+    </div>
+    <div class="field">
+      <label for="amount">Amount per buy</label>
+      <div class="money"><span>$</span><input id="amount" type="number" min="1" step="1" value="500" inputmode="decimal"></div>
+    </div>
+    <div class="field wide">
+      <span class="label" id="freq-label">How often</span>
+      <div class="seg" role="radiogroup" aria-labelledby="freq-label">
+        <input type="radio" name="freq" id="f-week" value="weekly"><label for="f-week">Weekly</label>
+        <input type="radio" name="freq" id="f-month" value="monthly" checked><label for="f-month">Monthly</label>
+        <input type="radio" name="freq" id="f-both" value="both"><label for="f-both">Compare both</label>
+      </div>
+    </div>
+    <label class="check" for="reinvest"><input id="reinvest" type="checkbox" checked> Reinvest dividends</label>
+    <button class="primary" id="go" type="submit">Calculate</button>
+    <p class="hint">Separate up to 5 tickers with commas. Each buy happens at the closing price of the first trading day on or after the scheduled date. Fractional shares, no fees or taxes.</p>
+  </form>
+
+  <section id="answer" aria-live="polite"><p class="status">Loading prices…</p></section>
+  <section class="cards" id="cards"></section>
+  <section class="chart-box" id="chart-box" hidden>
+    <h2>Portfolio value over time</h2>
+    <div class="legend" id="legend"></div>
+    <svg id="chart" role="img" aria-label="Portfolio value over time"></svg>
+  </section>
+
+  <footer>
+    <p>Prices from Yahoo Finance, split-adjusted. Past returns don't predict future returns. This is a what-if calculator, not investment advice.</p>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const SERIES = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6"];
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const usd = (n, d = 0) => (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const pct = (n) => (n >= 0 ? "+" : "") + (n * 100).toFixed(1) + "%";
+  const el = (tag, props = {}, kids = []) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "text") e.textContent = v; else if (k === "style") e.style.cssText = v; else e.setAttribute(k, v);
+    }
+    for (const k of [].concat(kids)) e.append(k);
+    return e;
+  };
+  const cache = new Map();
+
+  async function getHistory(symbol, from) {
+    const key = symbol + "|" + from;
+    if (cache.has(key)) return cache.get(key);
+    const p = fetch(`/api/history?symbol=${encodeURIComponent(symbol)}&from=${from}`).then(async (r) => {
+      const j = await r.json().catch(() => ({ error: "Unexpected response from the price server." }));
+      if (!r.ok || j.error) throw new Error(j.error || `Price server error ${r.status}`);
+      return j;
+    });
+    cache.set(key, p);
+    p.catch(() => cache.delete(key));
+    return p;
+  }
+
+  // Scheduled dates: every 7 days, or the same day each month (clamped to month end).
+  function schedule(start, freq, endISO) {
+    const out = [];
+    const [y, m, d] = start.split("-").map(Number);
+    for (let i = 0; ; i++) {
+      let dt;
+      if (freq === "weekly") dt = new Date(Date.UTC(y, m - 1, d + 7 * i));
+      else {
+        const last = new Date(Date.UTC(y, m + i, 0)).getUTCDate();
+        dt = new Date(Date.UTC(y, m - 1 + i, Math.min(d, last)));
+      }
+      const iso = dt.toISOString().slice(0, 10);
+      if (iso > endISO) break;
+      out.push(iso);
+    }
+    return out;
+  }
+
+  function xirr(flows) {
+    const t0 = Date.parse(flows[0].date);
+    const npv = (r) => flows.reduce((s, f) => s + f.amt / Math.pow(1 + r, (Date.parse(f.date) - t0) / 31557600000), 0);
+    let lo = -0.9999, hi = 10;
+    if (npv(lo) * npv(hi) > 0) return null;
+    for (let i = 0; i < 200; i++) {
+      const mid = (lo + hi) / 2;
+      if (npv(lo) * npv(mid) <= 0) hi = mid; else lo = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  function simulate(hist, start, freq, amount, reinvest) {
+    const price = reinvest ? hist.adj : hist.close;
+    const dates = hist.dates;
+    const sched = schedule(start, freq, dates[dates.length - 1]);
+    let j = 0, shares = 0, invested = 0, buys = 0;
+    const flows = [];
+    const buyAt = new Map();
+    for (const s of sched) {
+      while (j < dates.length && dates[j] < s) j++;
+      if (j >= dates.length) break;
+      buyAt.set(j, (buyAt.get(j) || 0) + 1);
+      flows.push({ date: dates[j], amt: -amount });
+    }
+    const series = [];
+    let first = -1;
+    for (let i = 0; i < dates.length; i++) {
+      const n = buyAt.get(i);
+      if (n) { shares += (amount * n) / price[i]; invested += amount * n; buys += n; if (first < 0) first = i; }
+      if (first >= 0) series.push({ date: dates[i], value: shares * price[i], invested });
+    }
+    const last = dates.length - 1;
+    const value = shares * price[last];
+    flows.push({ date: dates[last], amt: value });
+    return {
+      symbol: hist.symbol, name: hist.name, freq, amount, buys, invested, value, shares,
+      gain: value - invested, ret: invested ? value / invested - 1 : 0,
+      annual: buys > 1 ? xirr(flows) : null,
+      avgCost: invested / shares * (reinvest ? hist.close[last] / hist.adj[last] : 1),
+      price: hist.close[last], asOf: dates[last], firstBuy: first >= 0 ? dates[first] : null, series,
+    };
+  }
+
+  const fmtDate = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+  const fmtDay = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const perLabel = (f) => (f === "weekly" ? "a week" : "a month");
+
+  function renderAnswer(results, start) {
+    const box = $("answer");
+    box.replaceChildren();
+    if (!results.length) return;
+    const best = results.reduce((a, b) => (b.value > a.value ? b : a));
+    const lead = el("p", { class: "lead" });
+    if (results.length === 1) {
+      const r = results[0];
+      lead.append(`${usd(r.amount)} ${perLabel(r.freq)} into ${r.symbol} since ${fmtDate(start)} would be worth `, el("b", { text: usd(r.value) }), " today.");
+    } else {
+      lead.append("Best result: ", el("b", { text: usd(best.value) }), ` from ${usd(best.amount)} ${perLabel(best.freq)} into ${best.symbol} since ${fmtDate(start)}.`);
+    }
+    const sub = el("p", { class: "sub" });
+    sub.textContent = results.length === 1
+      ? `You'd have put in ${usd(results[0].invested)} over ${results[0].buys} buys, a ${results[0].gain >= 0 ? "gain" : "loss"} of ${usd(Math.abs(results[0].gain))} (${pct(results[0].ret)}). Prices as of ${fmtDay(results[0].asOf)}.`
+      : `Comparing ${results.length} plans. Prices as of ${fmtDay(best.asOf)}.`;
+    const actions = el("div", { class: "actions" });
+    const copy = el("button", { type: "button", text: "Copy link" });
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(location.href); copy.textContent = "Link copied"; }
+      catch { copy.textContent = "Copy the address bar"; }
+      setTimeout(() => (copy.textContent = "Copy link"), 2000);
+    });
+    const text = results.length === 1
+      ? `${usd(best.amount)} ${perLabel(best.freq)} into $${best.symbol} since ${fmtDate(start)} → ${usd(best.value)} today (${pct(best.ret)})`
+      : `${usd(best.amount)} ${perLabel(best.freq)} into $${best.symbol} since ${fmtDate(start)} → ${usd(best.value)} today`;
+    const tweet = el("a", { href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(location.href)}`, target: "_blank", rel: "noopener", text: "Post on X" });
+    actions.append(copy, tweet);
+    if (navigator.share) {
+      const sh = el("button", { type: "button", text: "Share…" });
+      sh.addEventListener("click", () => navigator.share({ title: "Kept Buying", text, url: location.href }).catch(() => {}));
+      actions.append(sh);
+    }
+    box.append(lead, sub, actions);
+  }
+
+  function renderCards(items) {
+    const box = $("cards");
+    box.replaceChildren();
+    for (const it of items) {
+      if (it.error) {
+        box.append(el("div", { class: "card err" }, [el("h3", { text: it.symbol }), el("p", { text: it.error, style: "margin:0" })]));
+        continue;
+      }
+      const r = it;
+      const h = el("h3", {}, [el("span", { class: "dot", style: `background:var(${r.color})` }), `${r.symbol} · ${r.freq === "weekly" ? "Weekly" : "Monthly"}`, el("small", { text: r.name })]);
+      const big = el("div", { class: "big", text: usd(r.value) });
+      big.append(el("span", { class: "pill " + (r.gain >= 0 ? "up" : "down"), text: pct(r.ret) }));
+      const rows = [
+        ["Total invested", usd(r.invested)],
+        [r.gain >= 0 ? "Gain" : "Loss", usd(r.gain)],
+        ["Annualized return", r.annual == null ? "—" : pct(r.annual)],
+        ["Buys", `${r.buys} × ${usd(r.amount)}`],
+        ["Shares owned", r.shares.toLocaleString("en-US", { maximumFractionDigits: 3 })],
+        ["Avg cost / share", usd(r.avgCost, 2)],
+        ["Price now", usd(r.price, 2)],
+        ["First buy", fmtDay(r.firstBuy)],
+      ];
+      const dl = el("dl");
+      for (const [k, v] of rows) dl.append(el("dt", { text: k }), el("dd", { text: v }));
+      box.append(el("article", { class: "card" }, [h, big, dl]));
+    }
+  }
+
+  function renderChart(results) {
+    const box = $("chart-box"), svg = $("chart");
+    if (!results.length) { box.hidden = true; return; }
+    box.hidden = false;
+    const NS = "http://www.w3.org/2000/svg";
+    const W = Math.max(340, Math.round(svg.clientWidth || box.clientWidth - 36)), H = Math.round(Math.min(360, Math.max(240, W * 0.45))), L = 56, R = 12, T = 12, B = 30;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const mk = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    svg.replaceChildren();
+    const allDates = results.flatMap((r) => [r.series[0].date, r.series[r.series.length - 1].date]).sort();
+    const t0 = Date.parse(allDates[0]), t1 = Date.parse(allDates[allDates.length - 1]) || t0 + 1;
+    let vmax = 0;
+    for (const r of results) for (const p of r.series) vmax = Math.max(vmax, p.value, p.invested);
+    // nice axis max
+    const mag = Math.pow(10, Math.floor(Math.log10(vmax || 1)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => vmax / s <= 5) || mag * 10;
+    const ymax = Math.ceil(vmax / step) * step || 1;
+    const x = (d) => L + ((Date.parse(d) - t0) / (t1 - t0 || 1)) * (W - L - R);
+    const y = (v) => T + (1 - v / ymax) * (H - T - B);
+    const grid = css("--line"), muted = css("--muted");
+    for (let v = 0; v <= ymax + 1e-9; v += step) {
+      svg.append(mk("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: grid, "stroke-width": 1 }));
+      const t = mk("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" });
+      t.textContent = v >= 1e6 ? "$" + (v / 1e6).toFixed(v % 1e6 ? 1 : 0) + "M" : v >= 1e3 ? "$" + (v / 1e3).toFixed(v % 1e3 ? 1 : 0) + "k" : "$" + v;
+      svg.append(t);
+    }
+    const y0 = new Date(t0).getUTCFullYear(), y1 = new Date(t1).getUTCFullYear();
+    const yStep = Math.max(1, Math.ceil((y1 - y0 + 1) / (W < 600 ? 5 : 8)));
+    for (let yr = y0 + 1; yr <= y1; yr += yStep) {
+      const d = `${yr}-01-01`, px = x(d);
+      svg.append(mk("line", { x1: px, x2: px, y1: H - B, y2: H - B + 4, stroke: muted }));
+      const t = mk("text", { x: px, y: H - 10, "text-anchor": "middle" });
+      t.textContent = yr;
+      svg.append(t);
+    }
+    const thin = (s) => { const k = Math.max(1, Math.floor(s.length / 450)); return s.filter((_, i) => i % k === 0 || i === s.length - 1); };
+    const path = (pts, key) => pts.map((p, i) => (i ? "L" : "M") + x(p.date).toFixed(1) + "," + y(p[key]).toFixed(1)).join("");
+    // invested lines (dashed), one per distinct frequency/amount
+    const seen = new Set();
+    for (const r of results) {
+      const k = r.freq + r.amount + r.series[0].date;
+      if (seen.has(k)) continue; seen.add(k);
+      svg.append(mk("path", { d: path(thin(r.series), "invested"), fill: "none", stroke: muted, "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
+    }
+    for (const r of results) {
+      const pts = thin(r.series), c = css(r.color);
+      svg.append(mk("path", { d: path(pts, "value"), fill: "none", stroke: c, "stroke-width": 2.25, "stroke-linejoin": "round" }));
+      const lp = pts[pts.length - 1];
+      svg.append(mk("circle", { cx: x(lp.date), cy: y(lp.value), r: 4, fill: c }));
+    }
+    // hover readout
+    const guide = mk("line", { y1: T, y2: H - B, stroke: muted, "stroke-width": 1, visibility: "hidden" });
+    const label = mk("text", { class: "tip", y: T + 12, visibility: "hidden" });
+    svg.append(guide, label);
+    svg.onpointermove = (ev) => {
+      const rect = svg.getBoundingClientRect();
+      const px = ((ev.clientX - rect.left) / rect.width) * W;
+      if (px < L || px > W - R) return;
+      const t = new Date(t0 + ((px - L) / (W - L - R)) * (t1 - t0)).toISOString().slice(0, 10);
+      const parts = results.map((r) => { const p = r.series.findLast((q) => q.date <= t); return p ? `${r.symbol}${results.some((o) => o !== r && o.symbol === r.symbol) ? (r.freq === "weekly" ? " wk" : " mo") : ""} ${usd(p.value)}` : null; }).filter(Boolean);
+      guide.setAttribute("x1", px); guide.setAttribute("x2", px); guide.setAttribute("visibility", "visible");
+      label.textContent = fmtDay(t) + "  " + parts.join("  ");
+      label.setAttribute("x", px > W / 2 ? px - 8 : px + 8);
+      label.setAttribute("text-anchor", px > W / 2 ? "end" : "start");
+      label.setAttribute("visibility", "visible");
+    };
+    svg.onpointerleave = () => { guide.setAttribute("visibility", "hidden"); label.setAttribute("visibility", "hidden"); };
+    const lg = $("legend");
+    lg.replaceChildren();
+    for (const r of results) lg.append(el("span", {}, [el("i", { style: `background:var(${r.color})` }), `${r.symbol} ${r.freq === "weekly" ? "weekly" : "monthly"}`]));
+    lg.append(el("span", {}, [el("i", { class: "dash" }), "Money put in"]));
+  }
+
+  function readForm() {
+    const tickers = [...new Set($("tickers").value.toUpperCase().split(/[\s,]+/).filter(Boolean))].slice(0, 5);
+    return {
+      tickers, start: $("start").value, amount: Number($("amount").value),
+      freq: document.querySelector("input[name=freq]:checked").value, reinvest: $("reinvest").checked,
+    };
+  }
+  function writeForm(p) {
+    if (p.tickers) $("tickers").value = p.tickers.join(", ");
+    if (p.start) $("start").value = p.start;
+    if (p.amount) $("amount").value = p.amount;
+    if (p.freq) { const r = document.querySelector(`input[name=freq][value=${p.freq}]`); if (r) r.checked = true; }
+    if (p.reinvest != null) $("reinvest").checked = p.reinvest;
+  }
+  function fromURL() {
+    const q = new URLSearchParams(location.search), p = {};
+    if (q.get("t")) p.tickers = q.get("t").toUpperCase().split(",").filter(Boolean);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(q.get("start") || "")) p.start = q.get("start");
+    if (+q.get("amt") > 0) p.amount = +q.get("amt");
+    if (["weekly", "monthly", "both"].includes(q.get("freq"))) p.freq = q.get("freq");
+    if (q.has("div")) p.reinvest = q.get("div") !== "0";
+    return p;
+  }
+
+  let runId = 0;
+  async function run() {
+    const p = readForm();
+    const status = (msg, err) => $("answer").replaceChildren(el("p", { class: "status" + (err ? " error" : ""), text: msg }));
+    if (!p.tickers.length) return status("Enter at least one ticker, like NVDA.", true);
+    if (!p.start) return status("Pick a start date.", true);
+    if (p.start >= new Date().toISOString().slice(0, 10)) return status("Pick a start date in the past.", true);
+    if (!(p.amount > 0)) return status("Enter an amount greater than $0.", true);
+
+    const q = new URLSearchParams({ t: p.tickers.join(","), start: p.start, freq: p.freq, amt: String(p.amount) });
+    if (!p.reinvest) q.set("div", "0");
+    history.replaceState(null, "", "?" + q);
+
+    const id = ++runId;
+    $("go").disabled = true;
+    status(`Fetching prices for ${p.tickers.join(", ")}…`);
+    const freqs = p.freq === "both" ? ["monthly", "weekly"] : [p.freq];
+    const settled = await Promise.allSettled(p.tickers.map((t) => getHistory(t, p.start)));
+    if (id !== runId) return;
+    $("go").disabled = false;
+
+    const items = [];
+    let ci = 0;
+    settled.forEach((s, i) => {
+      if (s.status === "rejected") { items.push({ symbol: p.tickers[i], error: s.reason.message }); return; }
+      if (!s.value.dates.length) { items.push({ symbol: p.tickers[i], error: `No prices for ${p.tickers[i]} after that date.` }); return; }
+      for (const f of freqs) {
+        const r = simulate(s.value, p.start, f, p.amount, p.reinvest);
+        if (!r.buys) { items.push({ symbol: p.tickers[i], error: `${p.tickers[i]} has no trading days after ${fmtDay(p.start)}.` }); continue; }
+        r.color = SERIES[ci++ % SERIES.length];
+        items.push(r);
+      }
+    });
+    const results = items.filter((x) => !x.error);
+    if (!results.length) status(items[0] ? items[0].error : "Nothing to show.", true);
+    else renderAnswer(results, p.start);
+    renderCards(items);
+    lastResults = results;
+    renderChart(results);
+  }
+
+  let lastResults = [], rt;
+  addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => renderChart(lastResults), 150); });
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); run(); });
+  writeForm(fromURL());
+  run();
+})();
+</script>
+</body>
+</html>
