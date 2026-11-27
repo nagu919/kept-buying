@@ -1,0 +1,7 @@
+{
+  "rewrites": [{ "source": "/", "destination": "/api/page" }],
+  "functions": {
+    "api/page.js": { "includeFiles": "public/{app.html,dca.js}" },
+    "api/og.js": { "includeFiles": "{fonts/*.woff,public/dca.js}", "memory": 1024 }
+  }
+}

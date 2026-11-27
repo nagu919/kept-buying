@@ -2,24 +2,36 @@
 
 A what-if calculator: put the same dollar amount into a stock every week or month from a start date, and see what it's worth today.
 
-- `public/index.html`: the whole web page (no build step)
-- `api/history.js`: a small server function that fetches daily prices from Yahoo Finance. The browser can't fetch Yahoo directly because Yahoo blocks requests from other websites.
+## How it fits together
+
+| File | What it does |
+| --- | --- |
+| `public/app.html` | The web page. |
+| `public/dca.js` | The calculation, shared by the page and the preview image. |
+| `lib/prices.js` | Fetches daily prices from Yahoo Finance. |
+| `api/history.js` | `/api/history?symbol=NVDA&from=2020-10-01`: prices for the page. The browser can't call Yahoo directly because Yahoo blocks requests from other websites. |
+| `api/page.js` | Serves the page at `/` with preview tags that match the link being shared. |
+| `api/og.js` | `/api/og?t=NVDA&start=2020-10-01&freq=monthly&amt=500`: the 1200×630 preview image social sites show. |
+| `fonts/` | Sora, used in the preview image (SIL Open Font License). |
+
+Shareable links look like `/?t=NVDA&start=2020-10-01&freq=monthly&amt=500`. Add `&div=0` to ignore dividends; `freq` can be `weekly`, `monthly` or `both`.
 
 ## Run it on your computer
+
+Requires Node 18 or newer.
+
+```bash
+npm install
+```
 
 ```bash
 node server.js
 ```
 
-Then open http://localhost:3000. Requires Node 18 or newer. No `npm install` needed.
+Then open http://localhost:3000.
 
-## Put it on the internet (free, about 5 minutes)
+## Deploying
 
-1. Push this folder to a GitHub repository.
-2. Go to vercel.com, sign in with GitHub, click **Add New → Project**, and import the repo.
-3. Keep the default settings and click **Deploy**.
+The repository is connected to Vercel. Every push to `main` deploys automatically. Prices are cached for 15 minutes and preview images for an hour, so traffic from social media doesn't hit Yahoo for every visitor.
 
-You get a public URL like `kept-buying.vercel.app`. Each result has a shareable link, for example
-`/?t=NVDA&start=2020-10-01&freq=monthly&amt=500`.
-
-Prices are cached for 15 minutes on Vercel's edge, so heavy traffic from social media doesn't hit Yahoo for every visitor.
+To check a preview card after deploying, paste a link into https://www.opengraph.xyz.

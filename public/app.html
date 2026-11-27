@@ -3,12 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--og-->
 <title>Kept Buying</title>
 <meta name="description" content="What would you have today if you'd bought a stock every week or month? Backtest dollar-cost averaging into any ticker.">
-<meta property="og:title" content="Kept Buying — what if you'd invested every month?">
-<meta property="og:description" content="Pick a ticker, a start date and an amount. See what steady weekly or monthly buying would be worth today.">
+<meta property="og:title" content="What if you'd kept buying?">
+<meta property="og:description" content="Pick a stock, a start date and an amount. See what buying every week or month would be worth today.">
+<meta property="og:image" content="/api/og">
+<!--/og-->
 <meta property="og:type" content="website">
-<meta name="twitter:card" content="summary">
+<meta property="og:site_name" content="Kept Buying">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -177,13 +183,12 @@ footer p { margin: 0 0 6px; max-width: 75ch; }
   </footer>
 </div>
 
-<script>
+<script type="module">
+import { usd, pct, fmtMonth, fmtDay, perLabel, parseParams, simulate } from "/dca.js";
 (() => {
   const $ = (id) => document.getElementById(id);
   const SERIES = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6"];
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-  const usd = (n, d = 0) => (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-  const pct = (n) => (n >= 0 ? "+" : "") + (n * 100).toFixed(1) + "%";
   const el = (tag, props = {}, kids = []) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) {
@@ -207,71 +212,8 @@ footer p { margin: 0 0 6px; max-width: 75ch; }
     return p;
   }
 
-  // Scheduled dates: every 7 days, or the same day each month (clamped to month end).
-  function schedule(start, freq, endISO) {
-    const out = [];
-    const [y, m, d] = start.split("-").map(Number);
-    for (let i = 0; ; i++) {
-      let dt;
-      if (freq === "weekly") dt = new Date(Date.UTC(y, m - 1, d + 7 * i));
-      else {
-        const last = new Date(Date.UTC(y, m + i, 0)).getUTCDate();
-        dt = new Date(Date.UTC(y, m - 1 + i, Math.min(d, last)));
-      }
-      const iso = dt.toISOString().slice(0, 10);
-      if (iso > endISO) break;
-      out.push(iso);
-    }
-    return out;
-  }
 
-  function xirr(flows) {
-    const t0 = Date.parse(flows[0].date);
-    const npv = (r) => flows.reduce((s, f) => s + f.amt / Math.pow(1 + r, (Date.parse(f.date) - t0) / 31557600000), 0);
-    let lo = -0.9999, hi = 10;
-    if (npv(lo) * npv(hi) > 0) return null;
-    for (let i = 0; i < 200; i++) {
-      const mid = (lo + hi) / 2;
-      if (npv(lo) * npv(mid) <= 0) hi = mid; else lo = mid;
-    }
-    return (lo + hi) / 2;
-  }
-
-  function simulate(hist, start, freq, amount, reinvest) {
-    const price = reinvest ? hist.adj : hist.close;
-    const dates = hist.dates;
-    const sched = schedule(start, freq, dates[dates.length - 1]);
-    let j = 0, shares = 0, invested = 0, buys = 0;
-    const flows = [];
-    const buyAt = new Map();
-    for (const s of sched) {
-      while (j < dates.length && dates[j] < s) j++;
-      if (j >= dates.length) break;
-      buyAt.set(j, (buyAt.get(j) || 0) + 1);
-      flows.push({ date: dates[j], amt: -amount });
-    }
-    const series = [];
-    let first = -1;
-    for (let i = 0; i < dates.length; i++) {
-      const n = buyAt.get(i);
-      if (n) { shares += (amount * n) / price[i]; invested += amount * n; buys += n; if (first < 0) first = i; }
-      if (first >= 0) series.push({ date: dates[i], value: shares * price[i], invested });
-    }
-    const last = dates.length - 1;
-    const value = shares * price[last];
-    flows.push({ date: dates[last], amt: value });
-    return {
-      symbol: hist.symbol, name: hist.name, freq, amount, buys, invested, value, shares,
-      gain: value - invested, ret: invested ? value / invested - 1 : 0,
-      annual: buys > 1 ? xirr(flows) : null,
-      avgCost: invested / shares * (reinvest ? hist.close[last] / hist.adj[last] : 1),
-      price: hist.close[last], asOf: dates[last], firstBuy: first >= 0 ? dates[first] : null, series,
-    };
-  }
-
-  const fmtDate = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
-  const fmtDay = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-  const perLabel = (f) => (f === "weekly" ? "a week" : "a month");
+  const fmtDate = fmtMonth;
 
   function renderAnswer(results, start) {
     const box = $("answer");
@@ -424,15 +366,7 @@ footer p { margin: 0 0 6px; max-width: 75ch; }
     if (p.freq) { const r = document.querySelector(`input[name=freq][value=${p.freq}]`); if (r) r.checked = true; }
     if (p.reinvest != null) $("reinvest").checked = p.reinvest;
   }
-  function fromURL() {
-    const q = new URLSearchParams(location.search), p = {};
-    if (q.get("t")) p.tickers = q.get("t").toUpperCase().split(",").filter(Boolean);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(q.get("start") || "")) p.start = q.get("start");
-    if (+q.get("amt") > 0) p.amount = +q.get("amt");
-    if (["weekly", "monthly", "both"].includes(q.get("freq"))) p.freq = q.get("freq");
-    if (q.has("div")) p.reinvest = q.get("div") !== "0";
-    return p;
-  }
+  const fromURL = () => parseParams(location.search);
 
   let runId = 0;
   async function run() {
