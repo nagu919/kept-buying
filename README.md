@@ -12,7 +12,7 @@ A what-if calculator: put the same dollar amount into a stock every week or mont
 | `api/history.js` | `/api/history?symbol=NVDA&from=2020-10-01`: prices for the page. The browser can't call Yahoo directly because Yahoo blocks requests from other websites. |
 | `api/page.js` | Serves the page at `/` with preview tags that match the link being shared. |
 | `api/og.js` | `/api/og?t=NVDA&start=2020-10-01&freq=monthly&amt=500`: the 1200×630 preview image social sites show. |
-| `fonts/` | Sora, used in the preview image (SIL Open Font License). |
+| `fonts/` | Sora (400 and 600), used in the preview image (SIL Open Font License). |
 
 Shareable links look like `/?t=NVDA&start=2020-10-01&freq=monthly&amt=500`. Add `&div=0` to ignore dividends; `freq` can be `weekly`, `monthly` or `both`.
 

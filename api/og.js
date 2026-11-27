@@ -7,12 +7,12 @@ import { parseParams, simulate, usd, pct, fmtMonth, perLabel } from "../public/d
 
 const W = 1200, H = 630;
 const C = {
-  bg: "#0d1117", panel: "#151b24", fg: "#e8edf3", muted: "#93a0b2", line: "#263040",
-  accent: "#6f95ff", gain: "#3ccf91", loss: "#ff7a66",
+  bg: "#f6f7f5", glow: "#e9f1ed", panel: "#ffffff", fg: "#1f2a2e", muted: "#6d7a7f", faint: "#9aa5a9", line: "#e7eae8",
+  accent: "#3e8a78", gain: "#2f8a63", gainSoft: "#e4f3eb", loss: "#c0583f", lossSoft: "#f9e9e4",
 };
 const fonts = [
   { name: "Sora", data: readFileSync(new URL("../fonts/Sora-400.woff", import.meta.url)), weight: 400, style: "normal" },
-  { name: "Sora", data: readFileSync(new URL("../fonts/Sora-700.woff", import.meta.url)), weight: 700, style: "normal" },
+  { name: "Sora", data: readFileSync(new URL("../fonts/Sora-600.woff", import.meta.url)), weight: 600, style: "normal" },
 ];
 
 // Tiny element helper for Satori: h("div", {style}, ...children)
@@ -27,10 +27,10 @@ const text = (style, s) => h("div", { style: { display: "flex", ...style } }, s)
 function brand(host) {
   return row({ justifyContent: "space-between", alignItems: "center", width: "100%" },
     row({ alignItems: "center", gap: 14 },
-      h("div", { style: { width: 22, height: 22, borderRadius: 6, background: C.accent } }),
-      text({ fontSize: 26, fontWeight: 700, color: C.fg, letterSpacing: -0.5 }, "Kept Buying"),
+      h("div", { style: { width: 18, height: 18, borderRadius: 999, background: C.accent } }),
+      text({ fontSize: 24, fontWeight: 600, color: C.fg, letterSpacing: -0.3 }, "Kept Buying"),
     ),
-    text({ fontSize: 22, color: C.muted }, host),
+    text({ fontSize: 22, color: C.faint }, host),
   );
 }
 
@@ -46,25 +46,28 @@ function sparkline(series, w, hgt) {
   const area = valueLine + `L${x(pts[pts.length - 1].date).toFixed(1)},${hgt}L${x(pts[0].date).toFixed(1)},${hgt}Z`;
   const last = pts[pts.length - 1];
   return h("svg", { width: w, height: hgt, viewBox: `0 0 ${w} ${hgt}` },
-    h("path", { d: area, fill: C.accent, fillOpacity: 0.14 }),
-    h("path", { d: line("invested"), fill: "none", stroke: C.muted, strokeWidth: 3, strokeDasharray: "8 7" }),
-    h("path", { d: valueLine, fill: "none", stroke: C.accent, strokeWidth: 5, strokeLinejoin: "round", strokeLinecap: "round" }),
-    h("circle", { cx: x(last.date), cy: y(last.value), r: 9, fill: C.accent }),
+    h("defs", {}, h("linearGradient", { id: "fade", x1: 0, y1: 0, x2: 0, y2: 1 },
+      h("stop", { offset: "0%", stopColor: C.accent, stopOpacity: 0.18 }),
+      h("stop", { offset: "100%", stopColor: C.accent, stopOpacity: 0 }))),
+    h("path", { d: area, fill: "url(#fade)" }),
+    h("path", { d: line("invested"), fill: "none", stroke: C.faint, strokeWidth: 2.5, strokeDasharray: "4 8", strokeLinecap: "round" }),
+    h("path", { d: valueLine, fill: "none", stroke: C.accent, strokeWidth: 4, strokeLinejoin: "round", strokeLinecap: "round" }),
+    h("circle", { cx: x(last.date), cy: y(last.value), r: 9, fill: C.panel, stroke: C.accent, strokeWidth: 4 }),
   );
 }
 
 function resultCard(r, start, others, host) {
   const up = r.gain >= 0;
-  return col({ width: W, height: H, background: C.bg, padding: "52px 64px 0", fontFamily: "Sora", color: C.fg },
+  return col({ width: W, height: H, background: C.bg, backgroundImage: `radial-gradient(900px 420px at 50% -80px, ${C.glow}, ${C.bg})`, padding: "52px 64px 0", fontFamily: "Sora", color: C.fg },
     brand(host),
-    text({ fontSize: 44, fontWeight: 700, marginTop: 40, letterSpacing: -1, lineHeight: 1.15 },
+    text({ fontSize: 42, fontWeight: 400, marginTop: 40, letterSpacing: -0.8, lineHeight: 1.2 },
       `${usd(r.amount)} ${perLabel(r.freq)} into ${r.symbol} since ${fmtMonth(start)}`),
     row({ alignItems: "flex-end", gap: 28, marginTop: 6 },
-      text({ fontSize: 34, color: C.muted, paddingBottom: 26 }, "is worth"),
-      text({ fontSize: 124, fontWeight: 700, color: C.accent, letterSpacing: -4, lineHeight: 1.05 }, usd(r.value)),
+      text({ fontSize: 32, color: C.muted, paddingBottom: 26 }, "is worth"),
+      text({ fontSize: 120, fontWeight: 600, color: C.accent, letterSpacing: -4, lineHeight: 1.05 }, usd(r.value)),
     ),
     row({ alignItems: "center", gap: 20, marginTop: 14 },
-      text({ fontSize: 30, fontWeight: 700, color: up ? C.gain : C.loss, background: up ? "rgba(60,207,145,0.14)" : "rgba(255,122,102,0.14)", padding: "6px 18px", borderRadius: 999 }, pct(r.ret)),
+      text({ fontSize: 28, fontWeight: 600, color: up ? C.gain : C.loss, background: up ? C.gainSoft : C.lossSoft, padding: "6px 18px", borderRadius: 999 }, pct(r.ret)),
       text({ fontSize: 28, color: C.muted }, `${usd(r.invested)} put in over ${r.buys} buys${others.length ? ` · vs ${others.join(", ")}` : ""}`),
     ),
     row({ marginTop: "auto", marginBottom: 40 }, sparkline(r.series, W - 128, 140)),
@@ -72,9 +75,9 @@ function resultCard(r, start, others, host) {
 }
 
 function genericCard(host) {
-  return col({ width: W, height: H, background: C.bg, padding: "52px 64px", fontFamily: "Sora", color: C.fg },
+  return col({ width: W, height: H, background: C.bg, backgroundImage: `radial-gradient(900px 420px at 50% -80px, ${C.glow}, ${C.bg})`, padding: "52px 64px", fontFamily: "Sora", color: C.fg },
     brand(host),
-    text({ fontSize: 84, fontWeight: 700, marginTop: 70, letterSpacing: -3, lineHeight: 1.05 }, "What if you'd kept buying?"),
+    text({ fontSize: 80, fontWeight: 600, marginTop: 70, letterSpacing: -2.5, lineHeight: 1.08 }, "What if you'd kept buying?"),
     text({ fontSize: 34, color: C.muted, marginTop: 28, lineHeight: 1.4 },
       "Pick a stock, a start date and an amount. See what buying every week or month would be worth today."),
   );
