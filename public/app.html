@@ -77,6 +77,11 @@ input[type=text]:focus, input[type=date]:focus, input[type=number]:focus {
   outline: none; background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft);
 }
 button:focus-visible, a:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--accent-soft), 0 0 0 1px var(--accent); }
+/* iOS Safari gives date inputs a built-in min-width and centered text; reset both so it fits its column. */
+input[type=date] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; min-height: 46px; line-height: 1.4; }
+input[type=date]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+input[type=date]::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
+.field > * { min-width: 0; max-width: 100%; }
 .money { position: relative; }
 .money span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--faint); }
 .money input { padding-left: 28px; }
