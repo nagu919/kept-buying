@@ -79,7 +79,7 @@ function genericCard(host) {
     brand(host),
     text({ fontSize: 80, fontWeight: 600, marginTop: 70, letterSpacing: -2.5, lineHeight: 1.08 }, "What if you'd kept buying?"),
     text({ fontSize: 34, color: C.muted, marginTop: 28, lineHeight: 1.4 },
-      "Pick a stock, a start date and an amount. See what buying every week or month would be worth today."),
+      "Pick a stock, a start date and an amount. See what buying every day, week or month would be worth today."),
   );
 }
 
@@ -91,7 +91,7 @@ export default async function handler(req, res) {
   if (p.tickers && p.tickers.length && p.start) {
     try {
       const amount = p.amount || 500;
-      const freqs = p.freq === "both" ? ["monthly", "weekly"] : [p.freq || "monthly"];
+      const freqs = [p.freq || "monthly"];
       const settled = await Promise.allSettled(p.tickers.map((t) => getPrices(t, p.start)));
       const results = [];
       for (const s of settled) {

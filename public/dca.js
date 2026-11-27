@@ -8,7 +8,9 @@ export const fmtMonth = (iso) =>
   new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 export const fmtDay = (iso) =>
   new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-export const perLabel = (f) => (f === "weekly" ? "a week" : "a month");
+export const FREQS = ["daily", "weekly", "monthly"];
+export const perLabel = (f) => ({ daily: "a day", weekly: "a week" })[f] || "a month";
+export const freqName = (f) => ({ daily: "Daily", weekly: "Weekly" })[f] || "Monthly";
 
 // Reads the shareable query string (?t=NVDA,SPY&start=2020-10-01&freq=monthly&amt=500&div=0).
 export function parseParams(search) {
@@ -16,12 +18,14 @@ export function parseParams(search) {
   if (q.get("t")) p.tickers = [...new Set(q.get("t").toUpperCase().split(/[\s,]+/).filter((s) => /^[A-Z0-9.\-^=]{1,15}$/.test(s)))].slice(0, 5);
   if (/^\d{4}-\d{2}-\d{2}$/.test(q.get("start") || "")) p.start = q.get("start");
   if (+q.get("amt") > 0) p.amount = +q.get("amt");
-  if (["weekly", "monthly", "both"].includes(q.get("freq"))) p.freq = q.get("freq");
+  if (FREQS.includes(q.get("freq"))) p.freq = q.get("freq");
+  else if (q.get("freq") === "both") p.freq = "monthly"; // older links compared weekly and monthly
   if (q.has("div")) p.reinvest = q.get("div") !== "0";
   return p;
 }
 
 // Scheduled dates: every 7 days, or the same day each month (clamped to month end).
+// Daily plans don't use this: they buy on every trading day (see simulate).
 export function schedule(start, freq, endISO) {
   const out = [];
   const [y, m, d] = start.split("-").map(Number);
@@ -57,7 +61,7 @@ export function xirr(flows) {
 export function simulate(hist, start, freq, amount, reinvest) {
   const price = reinvest ? hist.adj : hist.close;
   const dates = hist.dates;
-  const sched = schedule(start, freq, dates[dates.length - 1]);
+  const sched = freq === "daily" ? dates.filter((d) => d >= start) : schedule(start, freq, dates[dates.length - 1]);
   let j = 0, shares = 0, invested = 0, buys = 0;
   const flows = [];
   const buyAt = new Map();

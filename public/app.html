@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!--og-->
 <title>Kept Buying</title>
-<meta name="description" content="What would you have today if you'd bought a stock every week or month? Backtest dollar-cost averaging into any ticker.">
+<meta name="description" content="What would you have today if you'd bought a stock every day, week or month? Backtest dollar-cost averaging into any ticker.">
 <meta property="og:title" content="What if you'd kept buying?">
-<meta property="og:description" content="Pick a stock, a start date and an amount. See what buying every week or month would be worth today.">
+<meta property="og:description" content="Pick a stock, a start date and an amount. See what buying every day, week or month would be worth today.">
 <meta property="og:image" content="/api/og">
 <!--/og-->
 <meta property="og:type" content="website">
@@ -165,7 +165,7 @@ footer p { margin: 0 0 6px; max-width: 75ch; }
 <div class="wrap">
   <header>
     <h1>What if you'd kept buying?</h1>
-    <p>Put the same dollar amount into a stock every week or every month, starting on any date. See what it's worth today.</p>
+    <p>Put the same dollar amount into a stock every day, week or month, starting on any date. See what it's worth today.</p>
   </header>
 
   <form id="form" novalidate>
@@ -184,14 +184,14 @@ footer p { margin: 0 0 6px; max-width: 75ch; }
     <div class="field wide">
       <span class="label" id="freq-label">How often</span>
       <div class="seg" role="radiogroup" aria-labelledby="freq-label">
+        <input type="radio" name="freq" id="f-day" value="daily"><label for="f-day">Daily</label>
         <input type="radio" name="freq" id="f-week" value="weekly"><label for="f-week">Weekly</label>
         <input type="radio" name="freq" id="f-month" value="monthly" checked><label for="f-month">Monthly</label>
-        <input type="radio" name="freq" id="f-both" value="both"><label for="f-both">Compare both</label>
       </div>
     </div>
     <label class="check" for="reinvest"><input id="reinvest" type="checkbox" checked> Reinvest dividends</label>
     <button class="primary" id="go" type="submit">Calculate</button>
-    <p class="hint">Separate up to 5 tickers with commas. Each buy happens at the closing price of the first trading day on or after the scheduled date. Fractional shares, no fees or taxes.</p>
+    <p class="hint">Separate up to 5 tickers with commas. Daily buys on every trading day. Weekly and monthly buys happen at the close of the first trading day on or after each scheduled date. Fractional shares, no fees or taxes.</p>
   </form>
 
   <section id="answer" aria-live="polite"><p class="status">Loading prices…</p></section>
@@ -208,7 +208,7 @@ footer p { margin: 0 0 6px; max-width: 75ch; }
 </div>
 
 <script type="module">
-import { usd, pct, fmtMonth, fmtDay, perLabel, parseParams, simulate } from "/dca.js";
+import { usd, pct, fmtMonth, fmtDay, perLabel, freqName, parseParams, simulate } from "/dca.js";
 (() => {
   const $ = (id) => document.getElementById(id);
   const SERIES = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6"];
@@ -284,7 +284,7 @@ import { usd, pct, fmtMonth, fmtDay, perLabel, parseParams, simulate } from "/dc
         continue;
       }
       const r = it;
-      const h = el("h3", {}, [el("span", { class: "dot", style: `background:var(${r.color})` }), `${r.symbol} · ${r.freq === "weekly" ? "Weekly" : "Monthly"}`, el("small", { text: r.name })]);
+      const h = el("h3", {}, [el("span", { class: "dot", style: `background:var(${r.color})` }), `${r.symbol} · ${freqName(r.freq)}`, el("small", { text: r.name })]);
       const big = el("div", { class: "big", text: usd(r.value) });
       big.append(el("span", { class: "pill " + (r.gain >= 0 ? "up" : "down"), text: pct(r.ret) }));
       const rows = [
@@ -368,7 +368,7 @@ import { usd, pct, fmtMonth, fmtDay, perLabel, parseParams, simulate } from "/dc
       const px = ((ev.clientX - rect.left) / rect.width) * W;
       if (px < L || px > W - R) return;
       const t = new Date(t0 + ((px - L) / (W - L - R)) * (t1 - t0)).toISOString().slice(0, 10);
-      const parts = results.map((r) => { const p = r.series.findLast((q) => q.date <= t); return p ? `${r.symbol}${results.some((o) => o !== r && o.symbol === r.symbol) ? (r.freq === "weekly" ? " wk" : " mo") : ""} ${usd(p.value)}` : null; }).filter(Boolean);
+      const parts = results.map((r) => { const p = r.series.findLast((q) => q.date <= t); return p ? `${r.symbol} ${usd(p.value)}` : null; }).filter(Boolean);
       guide.setAttribute("x1", px); guide.setAttribute("x2", px); guide.setAttribute("visibility", "visible");
       label.textContent = fmtDay(t) + "  " + parts.join("  ");
       label.setAttribute("x", px > W / 2 ? px - 8 : px + 8);
@@ -378,7 +378,7 @@ import { usd, pct, fmtMonth, fmtDay, perLabel, parseParams, simulate } from "/dc
     svg.onpointerleave = () => { guide.setAttribute("visibility", "hidden"); label.setAttribute("visibility", "hidden"); };
     const lg = $("legend");
     lg.replaceChildren();
-    for (const r of results) lg.append(el("span", {}, [el("i", { style: `background:var(${r.color})` }), `${r.symbol} ${r.freq === "weekly" ? "weekly" : "monthly"}`]));
+    for (const r of results) lg.append(el("span", {}, [el("i", { style: `background:var(${r.color})` }), `${r.symbol} ${freqName(r.freq).toLowerCase()}`]));
     lg.append(el("span", {}, [el("i", { class: "dash" }), "Money put in"]));
   }
 
@@ -414,7 +414,7 @@ import { usd, pct, fmtMonth, fmtDay, perLabel, parseParams, simulate } from "/dc
     const id = ++runId;
     $("go").disabled = true;
     status(`Fetching prices for ${p.tickers.join(", ")}…`);
-    const freqs = p.freq === "both" ? ["monthly", "weekly"] : [p.freq];
+    const freqs = [p.freq];
     const settled = await Promise.allSettled(p.tickers.map((t) => getHistory(t, p.start)));
     if (id !== runId) return;
     $("go").disabled = false;

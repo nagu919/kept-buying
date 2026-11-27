@@ -26,17 +26,15 @@ export default async function handler(req, res) {
 
   const p = parseParams(url.search);
   let title = "What if you'd kept buying?";
-  let desc = "Pick a stock, a start date and an amount. See what buying every week or month would be worth today.";
+  let desc = "Pick a stock, a start date and an amount. See what buying every day, week or month would be worth today.";
   let image = `${origin}/api/og`;
   if (p.tickers && p.tickers.length && p.start) {
     const amt = p.amount || 500;
-    const freq = p.freq === "weekly" ? "weekly" : "monthly";
+    const freq = p.freq || "monthly";
     const names = p.tickers.length > 1 ? p.tickers.slice(0, -1).join(", ") + " or " + p.tickers.at(-1) : p.tickers[0];
     title = `${usd(amt)} ${perLabel(freq)} into ${names} since ${fmtMonth(p.start)}`;
-    desc = p.freq === "both"
-      ? "Weekly vs monthly buying, compared. See what it would be worth today."
-      : "See what it would be worth today, and try your own stock and start date.";
-    const q = new URLSearchParams({ t: p.tickers.join(","), start: p.start, freq: p.freq || "monthly", amt: String(amt) });
+    desc = "See what it would be worth today, and try your own stock and start date.";
+    const q = new URLSearchParams({ t: p.tickers.join(","), start: p.start, freq, amt: String(amt) });
     if (p.reinvest === false) q.set("div", "0");
     image = `${origin}/api/og?${q}`;
   }
